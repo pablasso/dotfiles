@@ -5,7 +5,6 @@ set ruler " show position of cursor
 set number " show line numbers
 set hidden " buffers hide instead of close when opening new ones without saving changes
 set noswapfile " no backup files
-set clipboard+=unnamedplus " send every yank to the OS's clipboard
 set expandtab " use spaces
 set inccommand=nosplit " real time changes when replacing text
 set mouse=a "  mouse enabled
@@ -14,6 +13,29 @@ let $NVIM_TUI_ENABLE_TRUE_COLOR=1 " true color
 set termguicolors " true color
 let g:netrw_dirhistmax = 0 " stop polluting the clipboard
 let g:jsx_ext_required = 0 " highlight jsx on al js files
+
+if has('nvim-0.10') && has('linux') && !empty($REX_BLOCK) && empty($TMUX)
+  " Send ordinary yanks to the Rex client. Keep deletes, named registers and p local.
+  set clipboard-=unnamedplus
+  lua << EOF
+local copy = require('vim.ui.clipboard.osc52').copy('+')
+vim.api.nvim_create_autocmd('TextYankPost', {
+  group = vim.api.nvim_create_augroup('RexClipboard', { clear = true }),
+  callback = function()
+    local event = vim.v.event
+    if event.operator == 'y' and event.regname == '' then
+      local lines = event.regcontents
+      if event.regtype == 'V' then
+        table.insert(lines, '') -- preserve the final newline of a linewise yank
+      end
+      copy(lines)
+    end
+  end,
+})
+EOF
+else
+  set clipboard+=unnamedplus
+endif
 
 " python config for plugins
 let g:python_host_prog = $HOME . '/.pyenv/versions/neovim2/bin/python'
